@@ -44,15 +44,16 @@ data class Categoria(
 /** Las categorías con las que nace el torneo. Después se pueden cambiar o agregar en la base. */
 object CategoriasBase {
     val porDefecto: List<Categoria> = listOf(
-        Categoria(ClaveCategoria.SIGUE_LINEAS, "Sigue líneas", Metodo.RANKING_TIEMPO, intentosMaximos = 2, canchas = 2, orden = 1),
-        Categoria(ClaveCategoria.FUTBOL, "Fútbol robot", Metodo.LLAVES, canchas = 4, maxParticipantes = 4, orden = 2),
-        Categoria(ClaveCategoria.LABERINTO, "Laberinto", Metodo.RANKING_TIEMPO, intentosMaximos = 2, canchas = 1, orden = 3),
-        Categoria(ClaveCategoria.COMBATE, "Combate", Metodo.LLAVES, canchas = 2, orden = 4),
-        Categoria(ClaveCategoria.VELOCIDAD, "Robots de velocidad", Metodo.RANKING_TIEMPO, intentosMaximos = 2, canchas = 1, orden = 5),
+        Categoria(ClaveCategoria.SIGUE_LINEAS, "Sigue líneas", Metodo.RANKING_TIEMPO, intentosMaximos = 2, canchas = 2, maxParticipantes = 2, orden = 1),
+        Categoria(ClaveCategoria.FUTBOL, "Fútbol robot", Metodo.LLAVES, canchas = 4, maxParticipantes = 2, orden = 2),
+        Categoria(ClaveCategoria.LABERINTO, "Laberinto", Metodo.RANKING_TIEMPO, intentosMaximos = 2, canchas = 1, maxParticipantes = 2, orden = 3),
+        Categoria(ClaveCategoria.COMBATE, "Combate", Metodo.LLAVES, canchas = 2, maxParticipantes = 4, orden = 4),
+        Categoria(ClaveCategoria.VELOCIDAD, "Robots de velocidad", Metodo.RANKING_TIEMPO, intentosMaximos = 2, canchas = 1, maxParticipantes = 2, orden = 5),
     )
 
-    /** La categoría base con esa clave; si no existe, una genérica por tiempo. */
-    fun de(clave: ClaveCategoria): Categoria = porDefecto.firstOrNull { it.clave == clave } ?: Categoria(clave)
+    /** La categoría base con esa clave; si no existe, una genérica con límite de participantes adecuado. */
+    fun de(clave: ClaveCategoria): Categoria = porDefecto.firstOrNull { it.clave == clave }
+        ?: Categoria(clave, maxParticipantes = if (clave == ClaveCategoria.COMBATE) 4 else 2)
 }
 
 /** Los planteles de la Universidad Tres Culturas que participan. */
@@ -218,6 +219,8 @@ object JuradosLista {
         JuradoPerfil("delfos_vazquez", "Delfos Bolívar Vázquez", "2100019"),
         JuradoPerfil("jose_jesus", "José de Jesús Hernández García", "2100020"),
         JuradoPerfil("alejandra_vega", "Alejandra Victoria Vega García", "2100021"),
+        JuradoPerfil("eduardo_garcia", "Eduardo García Castrejón", "2100022"),
+        JuradoPerfil("arturo_lopez", "Arturo López Sánchez", "2100023"),
     )
 
     fun buscarPorPin(pin: String): JuradoPerfil? =
@@ -355,7 +358,7 @@ object TerminosBase {
     )
 
     private val futbol: List<String> = listOf(
-        "El equipo puede ser de hasta 4 integrantes del mismo plantel.",
+        "El equipo puede ser de hasta 2 integrantes del mismo plantel, contando al capitán.",
         "Dimensiones máximas: 15 cm de largo, 15 cm de ancho y 15 cm de alto, con todos los accesorios extendidos. Peso máximo: 500 g.",
         "El robot es de control remoto (radiofrecuencia, Bluetooth o Wi-Fi), con dos o más ruedas y baterías (pueden ser recargables). Debe superar las imperfecciones de la cancha.",
         "Debe tener una defensa delantera en forma de semicírculo o trapecio que sobresalga máximo 5 cm del frente, para manejar el balón.",
@@ -387,6 +390,7 @@ object TerminosBase {
     )
 
     private val combate: List<String> = listOf(
+        "El equipo puede ser de hasta 4 integrantes del mismo plantel, contando al capitán.",
         "Esta categoría tiene reglas de seguridad más estrictas porque hay riesgo para las personas y para los robots.",
         "Dimensiones máximas: 60 cm de largo por 60 cm de ancho, con todos los accesorios extendidos. La altura y el peso son libres.",
         "El robot es de control remoto (radiofrecuencia, Bluetooth o Wi-Fi), manejado por uno o dos pilotos, con dos o más ruedas y baterías (pueden ser recargables). Debe superar las imperfecciones del piso.",

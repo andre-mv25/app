@@ -62,9 +62,14 @@ class AppContainer(
     suspend fun iniciar() {
         withTimeoutOrNull(6_000L) {
             runCatching {
-                val guardadas = catalogo.categorias().map { it.clave }.toSet()
-                CategoriasBase.porDefecto.filter { it.clave !in guardadas }.forEach {
-                    runCatching { catalogo.guardarCategoria(it) }
+                val guardadas = catalogo.categorias().associateBy { it.clave }
+                CategoriasBase.porDefecto.forEach { base ->
+                    val existente = guardadas[base.clave]
+                    if (existente == null) {
+                        catalogo.guardarCategoria(base)
+                    } else if (existente.maxParticipantes != base.maxParticipantes) {
+                        catalogo.guardarCategoria(existente.copy(maxParticipantes = base.maxParticipantes))
+                    }
                 }
             }
             runCatching {

@@ -89,7 +89,7 @@ class AccesoYExcelTest {
     @Test
     fun totalDeAdminsYJurados_esCorrecto() {
         assertTrue("Debe haber administradores oficiales", AdminsLista.todos.isNotEmpty())
-        assertEquals("Debe haber exactamente 21 jurados oficiales", 21, JuradosLista.todos.size)
+        assertEquals("Debe haber exactamente 23 jurados oficiales", 23, JuradosLista.todos.size)
 
         // Verificar que ningún PIN se repita
         val todosLosPins = AdminsLista.todos.map { it.pin } + JuradosLista.todos.map { it.pin }
