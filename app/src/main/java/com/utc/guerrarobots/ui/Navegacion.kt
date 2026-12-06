@@ -2,7 +2,10 @@ package com.utc.guerrarobots.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -32,6 +35,7 @@ sealed interface Pantalla {
     data object Juez : Pantalla
     data object Auditoria : Pantalla
     data object ActualizacionApp : Pantalla
+    data object GestionCategoriasApp : Pantalla
     data class Tiempos(val categoria: Categoria) : Pantalla
     data class Llaves(val categoria: Categoria) : Pantalla
 }
@@ -82,6 +86,8 @@ private fun NavegacionListo(contenedor: AppContainer, modifier: Modifier = Modif
     var erroresRegistro by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var enviando by remember { mutableStateOf(false) }
     var errorEnvio by remember { mutableStateOf<String?>(null) }
+    var mostrarConfirmarCierre by remember { mutableStateOf(false) }
+    var cerrandoTodas by remember { mutableStateOf(false) }
     LaunchedEffect(pantalla) {
         val actual = pantalla
         if (actual is Pantalla.Terminos) {
@@ -129,7 +135,7 @@ private fun NavegacionListo(contenedor: AppContainer, modifier: Modifier = Modif
             is Pantalla.Registro -> pantalla = Pantalla.Categorias
             is Pantalla.Listo -> pantalla = Pantalla.Inicio
             Pantalla.Panel -> cerrarSesion()
-            Pantalla.Equipos, Pantalla.PinJurado, Pantalla.Auditoria, Pantalla.ActualizacionApp, Pantalla.Juez, is Pantalla.Tiempos, is Pantalla.Llaves -> pantalla = Pantalla.Panel
+            Pantalla.Equipos, Pantalla.PinJurado, Pantalla.Auditoria, Pantalla.ActualizacionApp, Pantalla.GestionCategoriasApp, Pantalla.Juez, is Pantalla.Tiempos, is Pantalla.Llaves -> pantalla = Pantalla.Panel
         }
     }
 
@@ -254,6 +260,7 @@ private fun NavegacionListo(contenedor: AppContainer, modifier: Modifier = Modif
                 onPinJurado = { pantalla = Pantalla.PinJurado },
                 onAuditoria = { pantalla = Pantalla.Auditoria },
                 onActualizacion = { pantalla = Pantalla.ActualizacionApp },
+                onGestionCategorias = { pantalla = Pantalla.GestionCategoriasApp },
                 onCategoria = { pantalla = if (it.metodo == Metodo.LLAVES) Pantalla.Llaves(it) else Pantalla.Tiempos(it) },
                 onSalir = { cerrarSesion() },
             )
@@ -266,6 +273,7 @@ private fun NavegacionListo(contenedor: AppContainer, modifier: Modifier = Modif
             Pantalla.PinJurado -> PinJuradoScreen(contenedor.acceso, contenedor.auditoria, onVolver = { pantalla = Pantalla.Panel })
             Pantalla.Auditoria -> AuditoriaScreen(contenedor.auditoria, onVolver = { pantalla = Pantalla.Panel })
             Pantalla.ActualizacionApp -> PublicarActualizacionScreen(contenedor.actualizacion, onVolver = { pantalla = Pantalla.Panel })
+            Pantalla.GestionCategoriasApp -> GestionCategoriasScreen(contenedor.registro, onVolver = { pantalla = Pantalla.Panel })
             Pantalla.Juez -> PantallaJuez(
                 acceso = contenedor.acceso,
                 auditoria = contenedor.auditoria,
@@ -294,6 +302,37 @@ private fun NavegacionListo(contenedor: AppContainer, modifier: Modifier = Modif
                 tiempos = contenedor.tiempos,
                 llaves = contenedor.llaves,
                 onVolver = { pantalla = Pantalla.Publico },
+            )
+        }
+
+        // Confirmación para cerrar la inscripción de todas las categorías desde el panel de admin.
+        if (mostrarConfirmarCierre && pantalla == Pantalla.Panel) {
+            AlertDialog(
+                onDismissRequest = { mostrarConfirmarCierre = false },
+                title = { Text("Cerrar inscripción de todas las categorías") },
+                text = {
+                    Text(
+                        "¿Seguro que quieres cerrar el registro de todas las categorías? " +
+                            "Mientras estén cerradas, nadie podrá inscribir equipos en ninguna categoría. " +
+                            "Puedes volver a abrirlas desde este mismo panel."
+                    )
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            mostrarConfirmarCierre = false
+                            scope.launch {
+                                cerrandoTodas = true
+                                for (c in categorias) {
+                                    contenedor.registro.cerrarCategoria(c.clave, true)
+                                }
+                                cerrandoTodas = false
+                            }
+                        },
+                        enabled = !cerrandoTodas,
+                    ) { Text(if (cerrandoTodas) "Cerrando..." else "Cerrar todo") }
+                },
+                dismissButton = { TextButton(onClick = { mostrarConfirmarCierre = false }) { Text("Cancelar") } },
             )
         }
     }

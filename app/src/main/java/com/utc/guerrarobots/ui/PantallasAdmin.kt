@@ -216,6 +216,7 @@ fun PanelScreen(
     onPinJurado: () -> Unit,
     onAuditoria: () -> Unit,
     onActualizacion: () -> Unit = {},
+    onGestionCategorias: () -> Unit = {},
     onCategoria: (Categoria) -> Unit,
     onSalir: () -> Unit,
 ) {
@@ -232,12 +233,128 @@ fun PanelScreen(
             OutlinedButton(onClick = onPinJurado, modifier = Modifier.fillMaxWidth()) { Text("PIN de acceso") }
             OutlinedButton(onClick = onAuditoria, modifier = Modifier.fillMaxWidth()) { Text("Bitácora de cambios") }
             OutlinedButton(onClick = onActualizacion, modifier = Modifier.fillMaxWidth()) { Text("Publicar actualización APK") }
+            OutlinedButton(
+                onClick = onGestionCategorias,
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("Abrir / Cerrar inscripciones por categoría") }
         }
         categorias.forEach { c ->
             Button(onClick = { onCategoria(c) }, modifier = Modifier.fillMaxWidth()) { Text(c.nombre) }
         }
         Spacer(Modifier.weight(1f))
         TextButton(onClick = onSalir, modifier = Modifier.fillMaxWidth()) { Text("Cerrar sesión") }
+    }
+}
+
+/** Pantalla para abrir o cerrar inscripciones por categoría individual o masivamente. */
+@Composable
+fun GestionCategoriasScreen(
+    registro: RegistroService,
+    onVolver: () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    var categorias by remember { mutableStateOf<List<Categoria>>(emptyList()) }
+    var mensaje by remember { mutableStateOf<String?>(null) }
+    var esError by remember { mutableStateOf(false) }
+    var cargando by remember { mutableStateOf(true) }
+
+    fun cargar() {
+        scope.launch {
+            cargando = true
+            categorias = registro.categorias()
+            cargando = false
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        cargar()
+    }
+
+    fun ejecutar(accion: suspend () -> Resultado<Any?>) {
+        scope.launch {
+            when (val r = accion()) {
+                is Resultado.Ok -> {
+                    mensaje = "Estado de inscripciones actualizado correctamente"
+                    esError = false
+                    cargar()
+                }
+                is Resultado.Falla -> {
+                    mensaje = r.primero.mensaje
+                    esError = true
+                }
+            }
+        }
+    }
+
+    Column(
+        Modifier.fillMaxSize().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text("Gestión de Inscripciones", style = MaterialTheme.typography.headlineSmall)
+        Text("Abre o cierra las inscripciones para permitir que los equipos se vuelvan a registrar.")
+
+        mensaje?.let {
+            Text(it, color = if (esError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Button(
+                modifier = Modifier.weight(1f),
+                onClick = { ejecutar { registro.cerrarTodasCategorias(cerrada = false) } },
+            ) {
+                Text("Reabrir TODAS")
+            }
+            OutlinedButton(
+                modifier = Modifier.weight(1f),
+                onClick = { ejecutar { registro.cerrarTodasCategorias(cerrada = true) } },
+            ) {
+                Text("Cerrar TODAS")
+            }
+        }
+
+        Divider(Modifier.fillMaxWidth())
+
+        if (cargando) {
+            Text("Cargando categorías...")
+        } else {
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(categorias, key = { it.clave.valor }) { c ->
+                    androidx.compose.material3.Card(Modifier.fillMaxWidth()) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(c.nombre, style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    if (c.cerrada) "Inscripciones CERRADAS" else "Inscripciones ABIERTAS",
+                                    color = if (c.cerrada) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            }
+                            if (c.cerrada) {
+                                Button(onClick = { ejecutar { registro.cerrarCategoria(c.clave, cerrada = false) } }) {
+                                    Text("Reabrir")
+                                }
+                            } else {
+                                OutlinedButton(onClick = { ejecutar { registro.cerrarCategoria(c.clave, cerrada = true) } }) {
+                                    Text("Cerrar")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        TextButton(onClick = onVolver, modifier = Modifier.fillMaxWidth()) { Text("Volver") }
     }
 }
 

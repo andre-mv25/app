@@ -135,6 +135,8 @@ class RegistroService(
 
         if (info == null) {
             error("categoria", "Esa categoría no existe")
+        } else if (info.cerrada) {
+            error("categoria", "Las inscripciones de ${info.nombre} están cerradas", Codigo.CONFLICTO)
         } else if (partidas.listar(s.categoria).isNotEmpty()) {
             error("categoria", "Las llaves de ${info.nombre} ya se generaron: el registro cerró", Codigo.CONFLICTO)
         }
@@ -301,6 +303,41 @@ class RegistroService(
             clave,
         )
         return Resultado.Ok(actualizada)
+    }
+
+    /**
+     * Abre o cierra la inscripción de una categoría. Cuando está cerrada ([cerrada] = true)
+     * ya no se aceptan nuevos registros en ella. Se anota en la bitácora.
+     */
+    suspend fun cerrarCategoria(clave: ClaveCategoria, cerrada: Boolean): Resultado<Categoria> {
+        val actual = catalogo.categoria(clave)
+        val actualizada = actual.copy(cerrada = cerrada)
+        catalogo.guardarCategoria(actualizada)
+        auditoria?.registrar(
+            if (cerrada) Acciones.CATEGORIA_CERRADA else Acciones.CATEGORIA_REABIERTA,
+            "categoria", null,
+            "${actualizada.nombre} · inscripción ${if (cerrada) "cerrada" else "abierta"}",
+            clave,
+        )
+        return Resultado.Ok(actualizada)
+    }
+
+    /**
+     * Abre o cierra la inscripción de TODAS las categorías simultáneamente.
+     */
+    suspend fun cerrarTodasCategorias(cerrada: Boolean): Resultado<Unit> {
+        val todas = catalogo.categorias()
+        todas.forEach { c ->
+            val actualizada = c.copy(cerrada = cerrada)
+            catalogo.guardarCategoria(actualizada)
+            auditoria?.registrar(
+                if (cerrada) Acciones.CATEGORIA_CERRADA else Acciones.CATEGORIA_REABIERTA,
+                "categoria", null,
+                "${actualizada.nombre} · inscripción ${if (cerrada) "cerrada" else "abierta"}",
+                c.clave,
+            )
+        }
+        return Resultado.Ok(Unit)
     }
 
     suspend fun agregarPlantel(nombre: String): Resultado<Plantel> {
